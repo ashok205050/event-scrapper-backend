@@ -1,4 +1,4 @@
-require('dotenv').config({ path: '../.env' });
+require('dotenv').config();
 
 const express = require('express');
 const cors = require('cors');
@@ -15,8 +15,9 @@ const { startScrapingJob } = require('./jobs/scrapeJob');
 
 const app = express();
 
-connectDB();
+app.set('trust proxy', 1);
 
+connectDB();
 
 const allowedOrigins = [
   'http://localhost:5173',
@@ -28,16 +29,14 @@ app.use(cors({
     if (!origin || allowedOrigins.includes(origin)) {
       callback(null, true);
     } else {
-      callback(new Error('Not allowed by CORS'));
+      callback(new Error('Not allowed by CORS: ' + origin));
     }
   },
   credentials: true
 }));
 
-
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-
 
 app.use(session({
   secret: process.env.SESSION_SECRET || 'sydney-events-secret',
@@ -48,38 +47,32 @@ app.use(session({
     ttl: 24 * 60 * 60 
   }),
   cookie: {
-    secure: true,          
-    sameSite: 'none',      
+    secure: process.env.NODE_ENV === 'production', 
+    sameSite: 'none',   
     httpOnly: true,
     maxAge: 24 * 60 * 60 * 1000
   }
 }));
 
-
 app.use(passport.initialize());
 app.use(passport.session());
-
 
 app.use('/api/events', eventRoutes);
 app.use('/api/subscriptions', subscriptionRoutes);
 app.use('/api/auth', authRoutes);
 
-
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
-
 
 if (process.env.NODE_ENV !== 'test') {
   startScrapingJob();
 }
 
-
 app.use((err, req, res, next) => {
   console.error('🔥 Server Error:', err.stack);
   res.status(500).json({ message: 'Something went wrong!', error: err.message });
 });
-
 
 const PORT = process.env.PORT || 5000;
 
