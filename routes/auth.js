@@ -1,24 +1,24 @@
 const express = require('express');
-const router = express.Router();
 const passport = require('passport');
+
+const router = express.Router();
 
 router.get('/google',
   passport.authenticate('google', { scope: ['profile', 'email'] })
 );
 
-router.get(
-  '/google/callback',
+router.get('/google/callback',
   passport.authenticate('google', {
     failureRedirect: `${process.env.CLIENT_URL}/login`,
+    session: true
   }),
   (req, res) => {
     res.redirect(`${process.env.CLIENT_URL}/dashboard`);
   }
 );
 
-
 router.get('/user', (req, res) => {
-  if (req.user) {
+  if (req.isAuthenticated()) {
     res.json({
       isAuthenticated: true,
       user: {
@@ -37,10 +37,7 @@ router.get('/user', (req, res) => {
 });
 
 router.get('/logout', (req, res) => {
-  req.logout((err) => {
-    if (err) {
-      return res.status(500).json({ message: 'Error logging out' });
-    }
+  req.logout(() => {
     res.redirect(process.env.CLIENT_URL);
   });
 });
